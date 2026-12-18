@@ -1,0 +1,81 @@
+name: Fold Launcher APK
+
+# Builds the Fold Launcher (Pixel-like Lawnchair for Galaxy Fold) and publishes the APK
+# as the "fold-latest" release, so it can be downloaded on the phone.
+
+on:
+  push:
+    branches:
+      - '16-dev'
+      - 'claude/**'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'fastlane/**'
+  workflow_dispatch:
+
+concurrency:
+  group: fold-launcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+
+      # The same key must sign every build, or Android refuses to install an update.
+      # It comes from the FOLD_KEYSTORE and FOLD_KEYSTORE_PASSWORD repository secrets.
+      - name: Write sign info
+        env:
+          FOLD_KEYSTORE: ${{ secrets.FOLD_KEYSTORE }}
+          FOLD_KEYSTORE_PASSWORD: ${{ secrets.FOLD_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$FOLD_KEYSTORE" ]; then
+            echo "$FOLD_KEYSTORE" | base64 --decode > "$GITHUB_WORKSPACE/fold.jks"
+            {
+              echo "storeFile=$GITHUB_WORKSPACE/fold.jks"
+              echo "storePassword=$FOLD_KEYSTORE_PASSWORD"
+              echo "keyAlias=foldlauncher"
+              echo "keyPassword=$FOLD_KEYSTORE_PASSWORD"
+            } > keystore.properties
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::FOLD_KEYSTORE secret is missing. This APK uses a temporary key and cannot be installed over another build."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APK
+        run: ./gradlew assembleLawnWithQuickstepFoldRelease
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp build/outputs/apk/lawnWithQuickstepFold/release/*.apk "out/FoldLauncher-${{ github.run_number }}.apk"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: FoldLauncher-${{ github.run_number }}
+          path: out/*.apk
+
+      # Only signed builds from the main branch become the downloadable release
+      - name: Publish release
+        if: github.ref == 'refs/heads/16-dev' && env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete fold-latest -y --cleanup-tag || true
+          gh release create fold-latest out/*.apk \
+            --target "${{ github.sha }}" \
+            --title "Fold Launcher (Build ${{ github.run_number }})" \
+            --notes "APK auf dem Fold herunterladen und installieren. Updates einfach drüber installieren."

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fold Launcher: Pixel-like defaults on top of Lawnchair.
+  Only the defaults change. Every option can still be changed in the settings.
+-->
+<resources>
+    <!-- Pixel Launcher uses round icons and folders, while One UI reports a squircle -->
+    <string name="config_default_icon_shape" translatable="false">circle</string>
+    <string name="config_default_folder_shape" translatable="false">circle</string>
+
+    <!-- Themed icons on the home screen, like on a Pixel -->
+    <bool name="config_default_themed_icons">true</bool>
+
+    <!-- At a Glance with the date, Google search bar in the dock -->
+    <bool name="config_default_enable_smartspace">true</bool>
+    <bool name="config_default_smartspace_show_date">true</bool>
+    <string name="config_default_hotseat_mode" translatable="false">lawnchair</string>
+    <string name="config_default_qsb_search_provider_id" translatable="false">google</string>
+    <bool name="config_default_themed_hotseat_qsb">true</bool>
+
+    <!-- App drawer: suggested apps above the list, like on a Pixel -->
+    <bool name="config_default_show_suggested_apps_at_drawer_top">true</bool>
+
+    <!-- No announcements or update prompts from the Lawnchair project -->
+    <bool name="config_default_live_information_show_announcements">false</bool>
+    <bool name="config_default_enable_nightly_auto_updater">false</bool>
+</resources>
