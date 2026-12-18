@@ -276,6 +276,12 @@ android {
             dimension "channel"
         }
 
+        // Fold Launcher: Pixel-like build for Galaxy Fold devices, installs next to Lawnchair
+        fold {
+            applicationId 'app.lawnchair.fold'
+            dimension "channel"
+        }
+
         play {
             applicationId "app.lawnchair.play"
             dimension "channel"
@@ -336,6 +342,16 @@ android {
             manifest.srcFile "quickstep/AndroidManifest-launcher.xml"
         }
 
+        fold {
+            manifest.srcFile "fold/AndroidManifest.xml"
+        }
+
+        // Combined flavor, so these defaults win over the ones in lawnchair/res
+        lawnWithQuickstepFold {
+            manifest.srcFile "quickstep/AndroidManifest-launcher.xml"
+            res.srcDirs = ["fold/res"]
+        }
+
         withQuickstep {
             res.srcDirs = ['quickstep/res', 'quickstep/recents_ui_overrides/res']
             java.srcDirs = ['quickstep/src', 'quickstep/dagger', 'quickstep/recents_ui_overrides/src', 'quickstep/src_protolog']
@@ -348,8 +364,22 @@ android {
 androidComponents {
     onVariants(selector().all()) { variant ->
         def channel = variant.productFlavors.last().second
+        def isFold = channel == "fold"
         variant.outputs.forEach { output ->
-            output.outputFileName.set("Lawnchair.${output.versionName.get()}.$channel.${variant.buildType}.apk")
+            def appName = isFold ? "FoldLauncher" : "Lawnchair"
+            output.outputFileName.set("${appName}.${output.versionName.get()}.$channel.${variant.buildType}.apk")
+            if (isFold && ciRunNumber) {
+                // Each CI build gets a higher version code, so it installs as an update
+                output.versionCode.set(output.versionCode.get() + Integer.parseInt(ciRunNumber))
+            }
+        }
+        if (isFold) {
+            // Build type values win over flavor values, so the name is set here
+            def appLabel = variant.buildType == "debug" ? "Fold Launcher (Debug)" : "Fold Launcher"
+            variant.resValues.put(
+                variant.makeResValueKey("string", "derived_app_name"),
+                new com.android.build.api.variant.ResValue(appLabel, null)
+            )
         }
 
         // Lawnchair-TODO: A better way to sync proto file to the IDE preventing missing or outdated result. Please remove if this is the best solution we have right now
